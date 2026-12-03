@@ -62,9 +62,38 @@ client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 def _format_mention(user):
     if not user:
         return ""
-    name = (getattr(user, "first_name", None) or getattr(user, "username", None) or "user")
+    name = getattr(user, "first_name", None) or getattr(user, "username", None) or "user"
     name = str(name).replace("[", "").replace("]", "").strip() or "user"
     return f"[{name}](tg://user?id={user.id})"
+
+
+async def _resolve_mention(event, raw_target=""):
+    target = (raw_target or "").strip()
+    if target and target.lower() not in ("mt", "mt.", "လိုးပြီ"):
+        try:
+            lookup = int(target) if target.lstrip("-").isdigit() else target.lstrip("@")
+            entity = await client.get_entity(lookup)
+            formatted = _format_mention(entity)
+            if formatted:
+                return formatted
+        except Exception:
+            pass
+        if target.startswith("@"):
+            return target
+
+    if event.is_reply:
+        try:
+            reply = await event.get_reply_message()
+            if reply:
+                sender = await reply.get_sender()
+                if sender:
+                    return _format_mention(sender)
+                if reply.sender_id:
+                    return f"[user](tg://user?id={reply.sender_id})"
+        except Exception:
+            pass
+
+    return ""
 
 
 async def _safe_send(chat_id, text, reply_to=None):
@@ -140,30 +169,11 @@ async def click_button(event):
     await event.edit("Matching button not found.")
 
 
-@client.on(events.NewMessage(outgoing=True, pattern=r"^\.mt(?:\s+(.+))?$"))
-async def start_mt(event):
+@client.on(events.NewMessage(outgoing=True, pattern=r"^\.?mt(?:\.|\s+(.+))?$"))
+async def start_mt_command(event):
     global MT_TASK
-    target_arg = (event.pattern_match.group(1) or "").strip()
-    mention_str = ""
-
-    if target_arg:
-        try:
-            lookup = int(target_arg) if target_arg.lstrip("-").isdigit() else target_arg.lstrip("@")
-            entity = await client.get_entity(lookup)
-            mention_str = _format_mention(entity)
-        except Exception:
-            mention_str = target_arg if target_arg.startswith("@") else f"@{target_arg}"
-    elif event.is_reply:
-        try:
-            reply = await event.get_reply_message()
-            if reply:
-                sender = await reply.get_sender()
-                if sender:
-                    mention_str = _format_mention(sender)
-                elif reply.sender_id:
-                    mention_str = f"[user](tg://user?id={reply.sender_id})"
-        except Exception:
-            mention_str = ""
+    raw_arg = (event.pattern_match.group(1) or "").strip()
+    mention_str = await _resolve_mention(event, raw_arg)
 
     try:
         await event.delete()
@@ -179,13 +189,23 @@ async def start_mt(event):
     MT_TASK = asyncio.create_task(_mt_loop(event.chat_id, mention_str))
 
 
-@client.on(events.NewMessage(outgoing=True, pattern=r"^လိုးပြီ$"))
-async def start_troll(event):
-    global TROLL_TASK
+@client.on(events.NewMessage(outgoing=True, pattern=r"^လိုးပြီ(?:\s+(.+))?$"))
+async def start_troll_command(event):
+    global TROLL_TASK, MT_TASK
+    raw_arg = (event.pattern_match.group(1) or "").strip()
+    mention_str = await _resolve_mention(event, raw_arg) if raw_arg or event.is_reply else ""
+
     try:
         await event.delete()
     except Exception:
         pass
+
+    if mention_str:
+        if MT_TASK and not MT_TASK.done():
+            MT_TASK.cancel()
+        MT_TASK = asyncio.create_task(_mt_loop(event.chat_id, mention_str))
+        return
+
     if TROLL_TASK and not TROLL_TASK.done():
         return
     TROLL_TASK = asyncio.create_task(_troll_loop(event.chat_id))
