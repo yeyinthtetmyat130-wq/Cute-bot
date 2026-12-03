@@ -43,4 +43,23 @@ async def start_web_server():
     app.router.add_get("/", health_handler)
     app.router.add_get("/health", health_handler)
     runner = web.AppRunner(app)
-    await runner
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+
+
+async def main():
+    await start_web_server()
+    try:
+        await client.start()
+        print("✅ Userbot started!", flush=True)
+    except Exception as e:
+        print(f"❌ TELETHON START ERROR: {type(e).__name__}: {e}", flush=True)
+        await asyncio.Event().wait()
+        return
+
+    await client.run_until_disconnected()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
