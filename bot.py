@@ -3,13 +3,15 @@ import asyncio
 from aiohttp import web
 from telethon import TelegramClient, events
 from telethon.sessions import StringSession
+from telethon.errors import FloodWaitError
 
 API_ID = int(os.environ.get("API_ID", "0"))
 API_HASH = os.environ.get("API_HASH", "")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
 PORT = int(os.environ.get("PORT", "10000"))
 
-TROLL_DELAY = 0.5
+# Safe delay to reduce Telegram FloodWait limits
+TROLL_DELAY = 1.2
 TROLL_TASK = None
 
 # Reply auto-reply settings (True = active when someone replies to your message)
@@ -57,16 +59,32 @@ TROLL_MESSAGES = [
 client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 
 
+async def _safe_send(chat_id, text, reply_to=None):
+    while True:
+        try:
+            if reply_to is not None:
+                await client.send_message(chat_id, text, reply_to=reply_to)
+            else:
+                await client.send_message(chat_id, text)
+            return True
+        except FloodWaitError as e:
+            wait_sec = int(getattr(e, "seconds", 5)) + 1
+            print(f"FloodWait: sleeping {wait_sec}s")
+            await asyncio.sleep(wait_sec)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            print(f"Send error: {e}")
+            return False
+
+
 async def _troll_loop(chat_id):
     idx = 0
     total = len(TROLL_MESSAGES)
-    while True:
+    while total > 0:
         text = TROLL_MESSAGES[idx % total]
         idx += 1
-        try:
-            await client.send_message(chat_id, text)
-        except Exception as e:
-            print(f"Troll send error: {e}")
+        await _safe_send(chat_id, text)
         await asyncio.sleep(TROLL_DELAY)
 
 
@@ -76,10 +94,8 @@ async def _continuous_rp_reply_loop(chat_id, target_msg_id):
     while RP_REPLY_ENABLED and total > 0:
         text = TROLL_MESSAGES[_rp_idx % total]
         _rp_idx += 1
-        try:
-            await client.send_message(chat_id, text, reply_to=target_msg_id)
-        except Exception as e:
-            print(f"Continuous RP reply error: {e}")
+        ok = await _safe_send(chat_id, text, reply_to=target_msg_id)
+        if not ok:
             break
         await asyncio.sleep(TROLL_DELAY)
 
