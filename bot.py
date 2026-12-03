@@ -10,7 +10,7 @@ API_HASH = os.environ.get("API_HASH", "")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
 PORT = int(os.environ.get("PORT", "10000"))
 
-TROLL_DELAY = 0.5
+TROLL_DELAY = 0.6
 TROLL_TASK = None
 MT_TASK = None
 
@@ -21,24 +21,21 @@ _rp_idx = 0
 
 TROLL_MESSAGES = [
     "အခုမှဘာကိုကြောက်ပါပြီလဲ",
-    "စောက်မအေလိုးဝက်လိုကောင်",
-    "သေမယ်စောက်ကုလား",
-    "တဂွန်းဂွန်းမလုပ်နဲ့ စောက်သုံးကျအောင်ပြော",
     "ဖာသည်မသား ဇီဝင်ချွေပလိုက်မယ်",
     "အဲ့တော့မင်းအမေပြန်လိုးပြတော့မလို့လား",
     "အခုကတည်းက ငါ့ကိုဖားရင် အနေစားချောင်မယ်",
     "ဝက်စလိုး ရုပ်ဆိုး",
-    "​ေဟျာင့်ပိုလီယိုဆို ဗျာဗျာလိုထူး",
+    "ဖျောင့်ပိုလီယိုဆို ဗျာဗျာလိုထူး",
     "တောဝက်မီးဖုတ် မင်းအမေစောက်ဖုတ်",
     "လိပ်ကြီး ဟေ့ ဟေ့",
     "မအေလိုးလား",
     "1 2 3 ဆိုတာနဲ့ ကိုမေကိုဂျွန်းထိုးလိုးပြစ်",
     "ကျက်ထားတာတွေအကုန်ချရေးပြစ်",
     "သွေးရူးသွေးတမ်းနဲ့ဘာတွေ ပွတ်ချိတ် ကိုက်နေတာလဲ",
-    "ရူပါလန်းလို့ ဆရာEliyanBotကို အတုခိုးချင်စိတ်ဖြ",
+    "ရှူပါလန်းလို့ ဆရာEliyanBotကို အတုခိုးချင်စိတ်ဖြ",
     "အရမ်းနှေးနေတယ် လက်ကို speed ထပ်တိုးပီးရေး",
     "ဂုတ်ချိုးလိုးပစ်မယ်",
-    "အောက်ဆွဲခွေးသာသာကောင်က",
+    "အောက်ဆွဲခွေးသာသာကောင်တွေက",
     "ဖာသည်မသား",
     "မင်းအမေဖာသည်မကိုများစားမိရင်တောင်လက်ညှိုးထိုး",
     "ရည်ရွယ်ချက်ရှိရှိမင်းအမေကိုချစ်တယ်",
@@ -51,9 +48,9 @@ TROLL_MESSAGES = [
     "ရိုက်ဖားရေ ဘယ်လိုရုန်းမလဲကြည့်နေတယ်",
     "ငါ့ကိုဖားလိုက်ရင် အလျှော့ပေးမယ်",
     "ဒူဝံကြွယ်တွေလှုတယ် မင်းအမေငါလိုး",
-    "ဂမိုင်းဂဒိုက်နဲ့ မှိုင်းမိသွားပီလား ဒါကြောင့်မင်းအမေကိုငါလိုးတယ်",
+    "ဂမိုင်းဂဒိုက်နဲ့ မှိုင်းမိသွားပီ ဒါကြောင့်မင်းအမေကိုငါ",
     "ဖာသည်မသားလို့ခေါ်ရင်ထူးပစ်",
-    "​ေဟျာင့်ဖာပိန်းမသား",
+    "ဖျောင့်ဖာပိန်းမသား",
     "မအေလိုးတပည့်သေပြီလား",
     "ချဉ်ဖက်ရေ ဒီထက်စောက်သုံးကျအောင်ရေးပါဟ",
     "ခွေးခွေးခွေး မင်းဟာခွေး ငါလိုးမခွေး စောက်ခွေး",
@@ -65,19 +62,20 @@ client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
 def _format_mention(user):
     if not user:
         return ""
-    if getattr(user, "username", None):
-        return f"@{user.username}"
-    name = (getattr(user, "first_name", None) or "user").replace("[", "").replace("]", "")
+    name = (getattr(user, "first_name", None) or getattr(user, "username", None) or "user")
+    name = str(name).replace("[", "").replace("]", "").strip() or "user"
     return f"[{name}](tg://user?id={user.id})"
 
 
 async def _safe_send(chat_id, text, reply_to=None):
     while True:
         try:
-            if reply_to is not None:
-                await client.send_message(chat_id, text, reply_to=reply_to)
-            else:
-                await client.send_message(chat_id, text)
+            async with client.action(chat_id, "typing"):
+                await asyncio.sleep(0.15)
+                if reply_to is not None:
+                    await client.send_message(chat_id, text, reply_to=reply_to)
+                else:
+                    await client.send_message(chat_id, text)
             return True
         except FloodWaitError as e:
             wait_sec = int(getattr(e, "seconds", 5)) + 1
@@ -145,27 +143,32 @@ async def click_button(event):
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.mt(?:\s+(.+))?$"))
 async def start_mt(event):
     global MT_TASK
-    try:
-        await event.delete()
-    except Exception:
-        pass
-
     target_arg = (event.pattern_match.group(1) or "").strip()
     mention_str = ""
 
     if target_arg:
-        if target_arg.startswith("@"):
-            mention_str = target_arg
-        else:
-            try:
-                entity = await client.get_entity(int(target_arg) if target_arg.lstrip("-").isdigit() else target_arg)
-                mention_str = _format_mention(entity)
-            except Exception:
-                mention_str = f"@{target_arg}"
+        try:
+            lookup = int(target_arg) if target_arg.lstrip("-").isdigit() else target_arg.lstrip("@")
+            entity = await client.get_entity(lookup)
+            mention_str = _format_mention(entity)
+        except Exception:
+            mention_str = target_arg if target_arg.startswith("@") else f"@{target_arg}"
     elif event.is_reply:
-        reply = await event.get_reply_message()
-        if reply and reply.sender:
-            mention_str = _format_mention(reply.sender)
+        try:
+            reply = await event.get_reply_message()
+            if reply:
+                sender = await reply.get_sender()
+                if sender:
+                    mention_str = _format_mention(sender)
+                elif reply.sender_id:
+                    mention_str = f"[user](tg://user?id={reply.sender_id})"
+        except Exception:
+            mention_str = ""
+
+    try:
+        await event.delete()
+    except Exception:
+        pass
 
     if not mention_str:
         return
