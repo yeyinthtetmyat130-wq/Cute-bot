@@ -12,8 +12,8 @@ PORT = int(os.environ.get("PORT", "10000"))
 TROLL_DELAY = 0.5
 TROLL_TASK = None
 
-# Reply auto-reply settings (starts OFF for safety)
-RP_REPLY_ENABLED = False
+# Reply auto-reply settings (True = active when someone replies to your message)
+RP_REPLY_ENABLED = True
 RP_REPLY_TASKS = {}  # chat_id -> asyncio.Task
 _rp_idx = 0
 
