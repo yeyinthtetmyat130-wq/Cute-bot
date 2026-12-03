@@ -12,6 +12,11 @@ PORT = int(os.environ.get("PORT", "10000"))
 TROLL_DELAY = 0.5
 TROLL_TASK = None
 
+# Reply auto-reply settings (starts OFF for safety)
+RP_REPLY_ENABLED = False
+RP_REPLY_TASKS = {}  # chat_id -> asyncio.Task
+_rp_idx = 0
+
 TROLL_MESSAGES = [
     "အခုမှဘာကိုကြောက်ပါပြီလဲ",
     "ဖာသည်မသား ဇီဝင်ချွေပလိုက်မယ်",
@@ -65,6 +70,20 @@ async def _troll_loop(chat_id):
         await asyncio.sleep(TROLL_DELAY)
 
 
+async def _continuous_rp_reply_loop(chat_id, target_msg_id):
+    global _rp_idx
+    total = len(TROLL_MESSAGES)
+    while RP_REPLY_ENABLED and total > 0:
+        text = TROLL_MESSAGES[_rp_idx % total]
+        _rp_idx += 1
+        try:
+            await client.send_message(chat_id, text, reply_to=target_msg_id)
+        except Exception as e:
+            print(f"Continuous RP reply error: {e}")
+            break
+        await asyncio.sleep(TROLL_DELAY)
+
+
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.click(?:\s+(.+))?$"))
 async def click_button(event):
     if not event.is_reply:
@@ -98,7 +117,7 @@ async def start_troll(event):
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^တော်လောက်ပြီ$"))
 async def stop_troll(event):
-    global TROLL_TASK
+    global TROLL_TASK, RP_REPLY_TASKS
     try:
         await event.delete()
     except Exception:
@@ -106,6 +125,50 @@ async def stop_troll(event):
     if TROLL_TASK and not TROLL_TASK.done():
         TROLL_TASK.cancel()
         TROLL_TASK = None
+    for chat_id, task in list(RP_REPLY_TASKS.items()):
+        if task and not task.done():
+            task.cancel()
+    RP_REPLY_TASKS.clear()
+
+
+@client.on(events.NewMessage(outgoing=True, pattern=r"^\.rpreply\s+(on|off)$"))
+async def toggle_rpreply(event):
+    global RP_REPLY_ENABLED, RP_REPLY_TASKS
+    mode = event.pattern_match.group(1).lower()
+    RP_REPLY_ENABLED = (mode == "on")
+    if not RP_REPLY_ENABLED:
+        for chat_id, task in list(RP_REPLY_TASKS.items()):
+            if task and not task.done():
+                task.cancel()
+        RP_REPLY_TASKS.clear()
+    status = "ON" if RP_REPLY_ENABLED else "OFF"
+    await event.edit(f"RP auto-reply: {status}")
+
+
+@client.on(events.NewMessage(incoming=True))
+async def auto_reply_to_replies(event):
+    if not RP_REPLY_ENABLED:
+        return
+    if not event.is_reply:
+        return
+    if not TROLL_MESSAGES:
+        return
+
+    try:
+        replied_msg = await event.get_reply_message()
+        if not replied_msg or not replied_msg.out:
+            return
+    except Exception:
+        return
+
+    chat_id = event.chat_id
+    existing = RP_REPLY_TASKS.get(chat_id)
+    if existing and not existing.done():
+        existing.cancel()
+
+    RP_REPLY_TASKS[chat_id] = asyncio.create_task(
+        _continuous_rp_reply_loop(chat_id, event.id)
+    )
 
 
 async def health_handler(request):
