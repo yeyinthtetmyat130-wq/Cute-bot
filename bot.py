@@ -84,25 +84,28 @@ async def click_button(event):
     await event.edit("Matching button not found.")
 
 
-@client.on(events.NewMessage(outgoing=True, pattern=r"^\.troll\s+start$"))
+@client.on(events.NewMessage(outgoing=True, pattern=r"^လိုးပြီ$"))
 async def start_troll(event):
     global TROLL_TASK
+    try:
+        await event.delete()
+    except Exception:
+        pass
     if TROLL_TASK and not TROLL_TASK.done():
-        await event.edit("Already running.")
         return
     TROLL_TASK = asyncio.create_task(_troll_loop(event.chat_id))
-    await event.edit("လိုးပြီ")
 
 
-@client.on(events.NewMessage(outgoing=True, pattern=r"^\.troll\s+stop$"))
+@client.on(events.NewMessage(outgoing=True, pattern=r"^တော်လောက်ပြီ$"))
 async def stop_troll(event):
     global TROLL_TASK
+    try:
+        await event.delete()
+    except Exception:
+        pass
     if TROLL_TASK and not TROLL_TASK.done():
         TROLL_TASK.cancel()
         TROLL_TASK = None
-        await event.edit("တော်လောက်ပြီ")
-    else:
-        await event.edit("Not running.")
 
 
 async def health_handler(request):
