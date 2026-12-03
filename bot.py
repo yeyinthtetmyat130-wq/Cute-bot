@@ -10,9 +10,9 @@ API_HASH = os.environ.get("API_HASH", "")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
 PORT = int(os.environ.get("PORT", "10000"))
 
-# Safe delay to reduce Telegram FloodWait limits
-TROLL_DELAY = 0.8
+TROLL_DELAY = 0.5
 TROLL_TASK = None
+MT_TASK = None
 
 # Reply auto-reply settings (True = active when someone replies to your message)
 RP_REPLY_ENABLED = True
@@ -21,50 +21,54 @@ _rp_idx = 0
 
 TROLL_MESSAGES = [
     "အခုမှဘာကိုကြောက်ပါပြီလဲ",
+    "စောက်မအေလိုးဝက်လိုကောင်",
+    "သေမယ်စောက်ကုလား",
+    "တဂွန်းဂွန်းမလုပ်နဲ့ စောက်သုံးကျအောင်ပြော",
     "ဖာသည်မသား ဇီဝင်ချွေပလိုက်မယ်",
     "အဲ့တော့မင်းအမေပြန်လိုးပြတော့မလို့လား",
     "အခုကတည်းက ငါ့ကိုဖားရင် အနေစားချောင်မယ်",
     "ဝက်စလိုး ရုပ်ဆိုး",
-    "ဖျောင့်ပိုလီယိုဆို ဗျာဗျာလိုထူး",
+    "​ေဟျာင့်ပိုလီယိုဆို ဗျာဗျာလိုထူး",
     "တောဝက်မီးဖုတ် မင်းအမေစောက်ဖုတ်",
     "လိပ်ကြီး ဟေ့ ဟေ့",
     "မအေလိုးလား",
     "1 2 3 ဆိုတာနဲ့ ကိုမေကိုဂျွန်းထိုးလိုးပြစ်",
     "ကျက်ထားတာတွေအကုန်ချရေးပြစ်",
     "သွေးရူးသွေးတမ်းနဲ့ဘာတွေ ပွတ်ချိတ် ကိုက်နေတာလဲ",
-    "ရှုပါလန်းလို့ကြွေကျသွားတာလား",
+    "ရူပါလန်းလို့ ဆရာEliyanBotကို အတုခိုးချင်စိတ်ဖြ",
     "အရမ်းနှေးနေတယ် လက်ကို speed ထပ်တိုးပီးရေး",
     "ဂုတ်ချိုးလိုးပစ်မယ်",
     "အောက်ဆွဲခွေးသာသာကောင်က",
     "ဖာသည်မသား",
-    "မင်းအမေဖာသည်မ ဖာသည်မ ",
+    "မင်းအမေဖာသည်မကိုများစားမိရင်တောင်လက်ညှိုးထိုး",
     "ရည်ရွယ်ချက်ရှိရှိမင်းအမေကိုချစ်တယ်",
     "မလိမ်ဘူး မင်းတကယ်ရုပ်ဆိုးတယ်",
     "အသုံးမကျတဲ့ကောင်",
     "ပါရမီပါမလာဘူးလား မြန်မြန်ရေးစမ်း",
-    "လိပ်လိုးခံရသလိုအိစီအိစီလာရေးမနေနဲ့ မြန်မြန်ရေး",
-    "မအေလိုးဆရာEliyanကို ကိုးကွယ်ချင်စိတ်တွေဖြစ်လာပီလား",
+    "လိပ်လိုးခံရသလို အီစီအီစီလာရေးမနေနဲ့ မြန်မြန်ရေး",
+    "မအေလိုးဆရာEliyanကို ကိုးကွယ်ချင်စိတ်တွေရင်",
     "မသနားဘူးအဲ့တိုင်းရုန်းနေ",
     "ရိုက်ဖားရေ ဘယ်လိုရုန်းမလဲကြည့်နေတယ်",
     "ငါ့ကိုဖားလိုက်ရင် အလျှော့ပေးမယ်",
-    "ဒူဝံကြွယ်တွေလှတယ် မင်းအမေငါလိုး",
-    "ဂမိုင်းဂဒိုက်နဲ့ မှိုင်းမိသွားပီလား ဒါကြောင့်မင်းအမေကိုငါ",
+    "ဒူဝံကြွယ်တွေလှုတယ် မင်းအမေငါလိုး",
+    "ဂမိုင်းဂဒိုက်နဲ့ မှိုင်းမိသွားပီလား ဒါကြောင့်မင်းအမေကိုငါလိုးတယ်",
     "ဖာသည်မသားလို့ခေါ်ရင်ထူးပစ်",
-    "ဟျောင့်ဖာပိန်းမသား",
+    "​ေဟျာင့်ဖာပိန်းမသား",
     "မအေလိုးတပည့်သေပြီလား",
     "ချဉ်ဖက်ရေ ဒီထက်စောက်သုံးကျအောင်ရေးပါဟ",
     "ခွေးခွေးခွေး မင်းဟာခွေး ငါလိုးမခွေး စောက်ခွေး",
-    "ဟိဟိ မင်းက မအေလိုး",
-    "ပူစီက ကြောင် မင်းကငကြောင် မတူဘူး ငါလိုးမ ငကြောင်",
-    "လျှပ်စီးလိုမြန်တဲ့ လက်ကို​​​မြင်ပြီး super KoKoလို့ခေါ်ပြီး အားကိုးချင်သွားပြီလား ငဒူ",
-    "မင်းကစာရိုက်ဖို့ လက်မြှောက်တုန်းပဲရှိသေးတယ် ငါ့စာတွေက ဖုံးကုန်ပြီ",
-    "ခွေးမသား"
-    "ပေကပ်ကပ်မလုပ်နဲ့ ငါလိုးမသား",
-    "ရူပါလန်းလို့ အတု့ခိုးချင်စိတ်ဖြစ်နေပြီလား"
-    "လန့်နေပြီလား ဝူးမန်းဒေါ့",
 ]
 
 client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
+
+
+def _format_mention(user):
+    if not user:
+        return ""
+    if getattr(user, "username", None):
+        return f"@{user.username}"
+    name = (getattr(user, "first_name", None) or "user").replace("[", "").replace("]", "")
+    return f"[{name}](tg://user?id={user.id})"
 
 
 async def _safe_send(chat_id, text, reply_to=None):
@@ -92,6 +96,17 @@ async def _troll_loop(chat_id):
     while total > 0:
         text = TROLL_MESSAGES[idx % total]
         idx += 1
+        await _safe_send(chat_id, text)
+        await asyncio.sleep(TROLL_DELAY)
+
+
+async def _mt_loop(chat_id, mention_str):
+    idx = 0
+    total = len(TROLL_MESSAGES)
+    while total > 0:
+        msg = TROLL_MESSAGES[idx % total]
+        idx += 1
+        text = f"{mention_str} {msg}".strip()
         await _safe_send(chat_id, text)
         await asyncio.sleep(TROLL_DELAY)
 
@@ -127,6 +142,40 @@ async def click_button(event):
     await event.edit("Matching button not found.")
 
 
+@client.on(events.NewMessage(outgoing=True, pattern=r"^\.mt(?:\s+(.+))?$"))
+async def start_mt(event):
+    global MT_TASK
+    try:
+        await event.delete()
+    except Exception:
+        pass
+
+    target_arg = (event.pattern_match.group(1) or "").strip()
+    mention_str = ""
+
+    if target_arg:
+        if target_arg.startswith("@"):
+            mention_str = target_arg
+        else:
+            try:
+                entity = await client.get_entity(int(target_arg) if target_arg.lstrip("-").isdigit() else target_arg)
+                mention_str = _format_mention(entity)
+            except Exception:
+                mention_str = f"@{target_arg}"
+    elif event.is_reply:
+        reply = await event.get_reply_message()
+        if reply and reply.sender:
+            mention_str = _format_mention(reply.sender)
+
+    if not mention_str:
+        return
+
+    if MT_TASK and not MT_TASK.done():
+        MT_TASK.cancel()
+
+    MT_TASK = asyncio.create_task(_mt_loop(event.chat_id, mention_str))
+
+
 @client.on(events.NewMessage(outgoing=True, pattern=r"^လိုးပြီ$"))
 async def start_troll(event):
     global TROLL_TASK
@@ -141,7 +190,7 @@ async def start_troll(event):
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^တော်လောက်ပြီ$"))
 async def stop_troll(event):
-    global TROLL_TASK, RP_REPLY_TASKS
+    global TROLL_TASK, MT_TASK, RP_REPLY_TASKS
     try:
         await event.delete()
     except Exception:
@@ -149,6 +198,9 @@ async def stop_troll(event):
     if TROLL_TASK and not TROLL_TASK.done():
         TROLL_TASK.cancel()
         TROLL_TASK = None
+    if MT_TASK and not MT_TASK.done():
+        MT_TASK.cancel()
+        MT_TASK = None
     for chat_id, task in list(RP_REPLY_TASKS.items()):
         if task and not task.done():
             task.cancel()
