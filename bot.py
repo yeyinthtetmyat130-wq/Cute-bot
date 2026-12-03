@@ -1,5 +1,13 @@
+import os
 import asyncio
-from telethon import events
+from aiohttp import web
+from telethon import TelegramClient, events
+from telethon.sessions import StringSession
+
+API_ID = int(os.environ.get("API_ID", "0"))
+API_HASH = os.environ.get("API_HASH", "")
+SESSION_STRING = os.environ.get("SESSION_STRING", "")
+PORT = int(os.environ.get("PORT", "10000"))
 
 TROLL_DELAY = 0.5
 TROLL_TASK = None
@@ -41,6 +49,8 @@ TROLL_MESSAGES = [
     "ခွေးခွေးခွေး မင်းဟာခွေး ငါလိုးမခွေး စောက်ခွေး",
 ]
 
+client = TelegramClient(StringSession(SESSION_STRING), API_ID, API_HASH)
+
 
 async def _troll_loop(chat_id):
     idx = 0
@@ -53,6 +63,25 @@ async def _troll_loop(chat_id):
         except Exception as e:
             print(f"Troll send error: {e}")
         await asyncio.sleep(TROLL_DELAY)
+
+
+@client.on(events.NewMessage(outgoing=True, pattern=r"^\.click(?:\s+(.+))?$"))
+async def click_button(event):
+    if not event.is_reply:
+        await event.edit("❌ Reply to a message with buttons first.")
+        return
+    reply = await event.get_reply_message()
+    if not reply or not reply.buttons:
+        await event.edit("❌ No button found on replied message.")
+        return
+    query = (event.pattern_match.group(1) or "").strip().lower()
+    for row in reply.buttons:
+        for btn in row:
+            if not query or (btn.text and query in btn.text.lower()):
+                await btn.click()
+                await event.edit("✅ Clicked!")
+                return
+    await event.edit("❌ Matching button not found.")
 
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.troll\s+start$"))
@@ -74,3 +103,28 @@ async def stop_troll(event):
         await event.edit("⏹️ Troll stopped.")
     else:
         await event.edit("ℹ️ Troll is not running.")
+
+
+async def health_handler(request):
+    return web.Response(text="OK", status=200)
+
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get("/", health_handler)
+    app.router.add_get("/health", health_handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+
+
+async def main():
+    await start_web_server()
+    await client.start()
+    print("Userbot started!")
+    await client.run_until_disconnected()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
