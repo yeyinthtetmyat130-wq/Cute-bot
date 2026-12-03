@@ -11,7 +11,7 @@ SESSION_STRING = os.environ.get("SESSION_STRING", "")
 PORT = int(os.environ.get("PORT", "10000"))
 
 # Safe delay to reduce Telegram FloodWait limits
-TROLL_DELAY = 1.2
+TROLL_DELAY = 0.8
 TROLL_TASK = None
 
 # Reply auto-reply settings (True = active when someone replies to your message)
