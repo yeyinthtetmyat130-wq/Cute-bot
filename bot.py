@@ -68,30 +68,30 @@ async def _troll_loop(chat_id):
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.click(?:\s+(.+))?$"))
 async def click_button(event):
     if not event.is_reply:
-        await event.edit("❌ Reply to a message with buttons first.")
+        await event.edit("Reply to a message with buttons first.")
         return
     reply = await event.get_reply_message()
     if not reply or not reply.buttons:
-        await event.edit("❌ No button found on replied message.")
+        await event.edit("No button found on replied message.")
         return
     query = (event.pattern_match.group(1) or "").strip().lower()
     for row in reply.buttons:
         for btn in row:
             if not query or (btn.text and query in btn.text.lower()):
                 await btn.click()
-                await event.edit("✅ Clicked!")
+                await event.edit("Clicked!")
                 return
-    await event.edit("❌ Matching button not found.")
+    await event.edit("Matching button not found.")
 
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.troll\s+start$"))
 async def start_troll(event):
     global TROLL_TASK
     if TROLL_TASK and not TROLL_TASK.done():
-        await event.edit("⚠️ Already running! Use `.troll stop` to stop.")
+        await event.edit("Already running.")
         return
     TROLL_TASK = asyncio.create_task(_troll_loop(event.chat_id))
-    await event.edit("▶️ Troll started (`0.5s`).")
+    await event.edit("လိုးပြီ")
 
 
 @client.on(events.NewMessage(outgoing=True, pattern=r"^\.troll\s+stop$"))
@@ -100,9 +100,9 @@ async def stop_troll(event):
     if TROLL_TASK and not TROLL_TASK.done():
         TROLL_TASK.cancel()
         TROLL_TASK = None
-        await event.edit("⏹️ Troll stopped.")
+        await event.edit("တော်လောက်ပြီ")
     else:
-        await event.edit("ℹ️ Troll is not running.")
+        await event.edit("Not running.")
 
 
 async def health_handler(request):
