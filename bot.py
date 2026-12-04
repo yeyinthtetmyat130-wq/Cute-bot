@@ -10,7 +10,7 @@ API_HASH = os.environ.get("API_HASH", "")
 SESSION_STRING = os.environ.get("SESSION_STRING", "")
 PORT = int(os.environ.get("PORT", "10000"))
 
-TROLL_DELAY = 0.6
+TROLL_DELAY = 0.5
 TROLL_TASK = None
 MT_TASK = None
 
